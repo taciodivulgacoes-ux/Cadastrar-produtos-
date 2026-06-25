@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGE - Painel de Controle de Estoque</title>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <style>
+        :root {
+            --primary-blue: #00a4ef; /* Azul Claro Moderno */
+            --dark-blue: #0078d4;
+            --lime-green: #7fba00; /* Verde Limão */
+            --lime-hover: #6c9e00;
+            --bg-light: #f3f6f9; /* Fundo levemente azulado/cinza */
+            --border-color: #e4e7eb;
+            --text-color: #201f1e;
+            --card-bg: #ffffff;
+            --excel-red: #e81123;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-light);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* TELA DE LOGIN E CADASTRO */
+        #layer-login {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(0, 120, 212, 0.95), rgba(0, 164, 239, 0.95));
+            z-index: 5000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+
+        .card-login {
+            background: white;
+            padding: 35px;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .card-login h2 {
+            color: var(--dark-blue);
+            font-size: 22px;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        .card-login p {
+            color: #6c7a89;
+            font-size: 13px;
+            margin-bottom: 20px;
+        }
+
+        .login-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            text-align: left;
+        }
+
+        .txt-erro {
+            color: var(--excel-red);
+            font-size: 12px;
+            font-weight: 600;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .txt-sucesso {
+            color: var(--lime-green);
+            font-size: 12px;
+            font-weight: 600;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .alternar-tela {
+            margin-top: 15px;
+            font-size: 13px;
+            color: var(--dark-blue);
+            cursor: pointer;
+            text-decoration: underline;
+            display: inline-block;
+        }
+
+        /* CONTEÚDO PRINCIPAL (Fica oculto antes do login) */
+        #conteudo-sistema {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            width: 100%;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        body.autenticado #conteudo-sistema {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        body.autenticado #layer-login {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(1.05);
+        }
+
+        /* Topbar / Cabeçalho Moderno */
+        header {
+            background: linear-gradient(135deg, var(--dark-blue), var(--primary-blue));
+            color: white;
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 2px 10px rgba(0, 120, 212, 0.15);
+        }
+
+        header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .tag-excel {
+            background-color: var(--lime-green);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* Container Principal */
+        .main-container {
+            display: flex;
+            flex: 1;
+            padding: 24px;
+            gap: 24px;
+            overflow: hidden;
+            margin-bottom: 25px; /* Espaço para o rodapé */
+        }
+
+        /* Painéis em estilo Card Clean */
+        .panel {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background-color: #ffffff;
+            padding: 16px 20px;
+            border-bottom: 1.5px solid var(--border-color);
+            font-weight: 700;
+            font-size: 14px;
+            color: var(--dark-blue);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Colunas do Layout */
+        .left-panel {
+            flex: 1.3;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow: hidden;
+        }
+
+        .action-forms {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .database-panel {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .search-panel {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        /* Tabelas Modernas */
+        .table-wrapper {
+            overflow: auto;
+            flex: 1;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: #5c6b73;
+            position: sticky;
+            top: 0;
+            font-weight: 600;
+            padding: 12px 16px;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        tr:hover {
+            background-color: rgba(0, 164, 239, 0.04);
+        }
+
+        /* Inputs e Elementos de Formulário */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            padding: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: #6c7a89;
+            text-transform: uppercase;
+        }
+
+        .formula-card {
+            background: #fbfcfd;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+
+        .formula-box {
+            background: rgba(0, 164, 239, 0.05);
+            font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(0, 164, 239, 0.15);
+            font-size: 11px;
+            color: var(--dark-blue);
+            margin-bottom: 10px;
+            white-space: nowrap;
+            overflow-x: auto;
+            font-weight: 600;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 13px;
+            color: var(--text-color);
+            outline: none;
+            background-color: #fbfcfd;
+            transition: all 0.2s ease;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary-blue);
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(0, 164, 239, 0.15);
+        }
+
+        /* Botões Estilizados */
+        .btn-excel {
+            background-color: var(--lime-green);
+            color: white;
+            border: none;
+            padding: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.2s, transform 0.1s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-excel:hover { 
+            background-color: var(--lime-hover); 
+        }
+
+        .btn-excel:active {
+            transform: scale(0.98);
+        }
+        
+        .btn-saida { 
+            background-color: transparent;
+            border: 2px solid var(--excel-red);
+            color: var(--excel-red);
+        }
+        .btn-saida:hover { 
+            background-color: var(--excel-red);
+            color: white;
+        }
+
+        /* Botões de Ação na Tabela */
+        .btn-action {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+        .btn-action:hover {
+            background-color: rgba(0, 0, 0, 0.05);
+        }
+
+        /* Resultados e Alertas */
+        .result-display {
+            margin-top: 4px;
+            padding: 10px 14px;
+            background-color: #f8fafc;
+            border-left: 4px solid var(--primary-blue);
+            border-radius: 0 6px 6px 0;
+            font-weight: 600;
+            font-size: 14px;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            color: white;
+        }
+        .bg-sucesso { background-color: var(--lime-green); }
+        .bg-alerta { background-color: #ffb900; color: #323130; }
+        .bg-info { background-color: rgba(0, 164, 239, 0.1); color: var(--dark-blue); }
+
+        .search-container {
+            background: linear-gradient(to bottom, #fdfdfd, #f8fafc);
+            padding: 20px;
+            border-bottom: 1.5px solid var(--border-color);
+        }
+        .search-container input {
+            font-size: 14px;
+            padding: 12px 16px;
+            border: 2px solid var(--primary-blue);
+            background-color: #ffffff;
+        }
+
+        /* Barra de Status Inferior (Rodapé Estilo Excel) */
+        footer {
+            background-color: var(--dark-blue);
+            color: white;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            font-size: 12px;
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.05);
+            z-index: 1000;
+        }
+
+        .footer-left {
+            font-weight: 500;
+        }
+
+        .footer-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .footer-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .user-name {
+            background-color: rgba(255, 255, 255, 0.15);
+            padding: 2px 10px;
+            border-radius: 4px;
+            font-family: 'Brush Script MT', 'Segoe Script', 'Comic Sans MS', cursive;
+            font-size: 15px; 
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        /* Caixa de Alerta Animada (Toast Notification) */
+        .toast-notificacao {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-50px);
+            background-color: #ffffff;
+            color: var(--text-color);
+            padding: 12px 30px;
+            border-radius: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            border-left: 5px solid var(--lime-green);
+            font-weight: 600;
+            font-size: 16px;
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .toast-notificacao.mostrar {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+            pointer-events: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="layer-login">
+        <div class="card-login" id="bloco-login">
+            <h2>Acesso Restrito SGE</h2>
+            <p>Insira suas credenciais (CPF) para operar</p>
+            <form onsubmit="executarLogin(event)" class="login-grid">
+                <div>
+                    <label>CPF do Usuário (Apenas números)</label>
+                    <input type="text" id="login-cpf" required maxlength="11" pattern="\d{11}" inputmode="numeric" placeholder="Ex: 12345678901">
+                </div>
+                <div>
+                    <label>Senha (4 dígitos)</label>
+                    <input type="password" id="login-senha" required maxlength="4" pattern="\d{4}" inputmode="numeric" placeholder="••••">
+                </div>
+                <button type="submit" class="btn-excel" style="margin-top: 10px;">Entrar no Sistema</button>
+            </form>
+            <div id="erro-mensagem" class="txt-erro">CPF ou Senha incorretos!</div>
+            <span class="alternar-tela" onclick="mudarParaCadastro(true)">Não tem conta? Cadastrar Usuário</span>
+        </div>
+
+        <div class="card-login" id="bloco-cadastro" style="display: none;">
+            <h2>Cadastro de Operador</h2>
+            <p>Crie uma nova credencial de acesso</p>
+            <form onsubmit="executarCadastro(event)" class="login-grid">
+                <div>
+                    <label>Nome Completo</label>
+                    <input type="text" id="cad-user-nome" required placeholder="Ex: João Silva">
+                </div>
+                <div>
+                    <label>CPF (ID de Acesso - 11 dígitos)</label>
+                    <input type="text" id="cad-user-cpf" required maxlength="11" pattern="\d{11}" inputmode="numeric" placeholder="Apenas números">
+                </div>
+                <div>
+                    <label>Senha de Acesso (4 dígitos)</label>
+                    <input type="password" id="cad-user-senha" required maxlength="4" pattern="\d{4}" inputmode="numeric" placeholder="••••">
+                </div>
+                <button type="submit" class="btn-excel" style="margin-top: 10px; background-color: var(--dark-blue);">Concluir Registro</button>
+            </form>
+            <div id="erro-cad-mensagem" class="txt-erro">Este CPF já está cadastrado!</div>
+            <div id="sucesso-cad-mensagem" class="txt-sucesso">Usuário registrado com sucesso!</div>
+            <span class="alternar-tela" onclick="mudarParaCadastro(false)">Voltar para o Login</span>
+        </div>
+    </div>
+
+    <div id="conteudo-sistema">
+        <div id="toast" class="toast-notificacao"></div>
+
+        <header>
+            <span class="tag-excel">Live Data</span>
+            <h1>Dashboard Smart Stock - Controle com Fórmulas Unificadas</h1>
+        </header>
+
+        <div class="main-container">
+            
+            <div class="left-panel">
+                
+                <div class="action-forms">
+                    <div class="panel">
+                        <div class="panel-header" id="titulo-formulario">Nova Entrada de Registro</div>
+                        <form id="form-cadastro" onsubmit="salvarProduto(event)" class="form-grid">
+                            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px;">
+                                <div>
+                                    <label>ID</label>
+                                    <input type="number" id="cad-id" required placeholder="106">
+                                </div>
+                                <div>
+                                    <label>Nome do Item</label>
+                                    <input type="text" id="cad-nome" required placeholder="Mouse Bluetooth">
+                                </div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 10px;">
+                                <div>
+                                    <label>Categoria</label>
+                                    <input type="text" id="cad-categoria" required placeholder="Acessórios">
+                                </div>
+                                <div>
+                                    <label>Qtd</label>
+                                    <input type="number" id="cad-estoque" required placeholder="25">
+                                </div>
+                                <div>
+                                    <label>Preço Unit.</label>
+                                    <input type="number" step="0.01" id="cad-preco" required placeholder="129.90">
+                                </div>
+                            </div>
+                            <button type="submit" id="btn-salvar" class="btn-excel">Salvar na Tabela</button>
+                        </form>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header" style="color: var(--excel-red);">Registrar Saída de Estoque</div>
+                        <form id="form-saida" onsubmit="registrarSaida(event)" class="form-grid">
+                            <div>
+                                <label>Escolha o Produto</label>
+                                <select id="saida-produto-id" required onchange="atualizarMaxSaida()">
+                                    <option value="">Selecione...</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Quantidade de Saída <span id="txt-max-disponivel" style="font-weight:600; color:var(--primary-blue);"></span></label>
+                                <input type="number" id="saida-qtd" required min="1" placeholder="Ex: 2">
+                            </div>
+                            <button type="submit" class="btn-excel btn-saida">Confirmar Baixa (-)</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="panel database-panel">
+                    <div class="panel-header">Matriz_Produtos (Banco de Dados Local)</div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                   <th>ID (Col 1)</th>
+                                   <th>Produto (Col 2)</th>
+                                   <th>Categoria (Col 3)</th>
+                                   <th>Qtd Estoque (Col 4)</th>
+                                   <th>Preço Unit. (Col 5)</th>
+                                   <th style="text-align: center; width: 90px;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dados-produtos">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel search-panel">
+                <div class="panel-header" style="color: var(--dark-blue);">Barra de Fórmulas Inteligente</div>
+                
+                <div class="search-container">
+                    <label>Filtro Dinâmico (Aceita ID, Nome ou Categoria):</label>
+                    <input type="text" id="input-busca-global" placeholder="Digite para calcular... (Ex: 101, Movel, Eletrônicos)" oninput="processarBuscaGlobal()">
+                </div>
+
+                <div style="padding: 20px; display: flex; flex-direction: column; gap: 15px;">
+                    
+                    <div class="formula-card">
+                        <label>Retorno via PROCV</label>
+                        <div class="formula-box">=PROCV(Filtro; Matriz_Produtos; 2; FALSO)</div>
+                        <div class="result-display" id="res-procv">Produto: -</div>
+                    </div>
+
+                    <div class="formula-card">
+                        <label>Retorno via PROCX</label>
+                        <div class="formula-box">=PROCX(Filtro; Coluna_Produtos; Coluna_Preços)</div>
+                        <div class="result-display" id="res-procx">Preço: -</div>
+                    </div>
+
+                    <div class="formula-card">
+                        <label>Agrupamento via SOMASES</label>
+                        <div class="formula-box">=SOMASES(Coluna_Estoque; Coluna_Categoria; Filtro)</div>
+                        <div class="result-display" id="res-somases">Total em Estoque: -</div>
+                    </div>
+
+                    <div class="formula-card">
+                        <label>Validação Lógica via SE</label>
+                        <div class="formula-box">=SE(Estoque_Localizado &lt; 15; "Abaixo do Limite"; "Estoque Seguro")</div>
+                        <div class="result-display" id="res-se">Status: -</div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <div class="footer-left">Pronto</div>
+            <div class="footer-right">
+                <div class="footer-item">
+                    <strong id="temp-ambiente">24.5°C</strong>
+                </div>
+                <div class="footer-item">
+                    <span id="data-relogio">00/00/0000 | 00:00:00</span>
+                </div>
+                <div class="footer-item">
+                    <span class="user-name" id="nome-usuario-rodape">Tácio Alcantara</span>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // CONFIGURAÇÃO DO EMAILJS
+        (function() {
+            emailjs.init("SUA_PUBLIC_KEY_AQUI"); 
+        })();
+
+        // Banco de Dados em memória para usuários (Começa com a sua conta Master padrão)
+        let usuariosCadastrados = [
+            { nome: "Tácio Alcantara", cpf: "12345678901", senha: "1234" }
+        ];
+
+        // Dados de inicialização de produtos
+        let produtos = [
+            { id: 101, nome: "Notebook Dell", categoria: "Eletrônicos", estoque: 18, preco: 4500.00 },
+            { id: 102, nome: "Smartphone Samsung", categoria: "Eletrônicos", estoque: 25, preco: 2499.00 },
+            { id: 103, nome: "Cadeira Ergonômica", categoria: "Móveis", estoque: 12, preco: 890.00 },
+            { id: 104, nome: "Teclado Mecânico", categoria: "Acessórios", estoque: 40, preco: 350.00 },
+            { id: 105, nome: "Monitor 27 QHD", categoria: "Eletrônicos", estoque: 9, preco: 1800.00 }
+        ];
+
+        let historicoSaidasDiario = [];
+        let jaEnviouHoje = false;
+        let idEmEdicao = null;
+
+        // Alternar entre bloco de login e de cadastro
+        function mudarParaCadastro(exibirCadastro) {
+            document.getElementById("erro-mensagem").style.display = "none";
+            document.getElementById("erro-cad-mensagem").style.display = "none";
+            document.getElementById("sucesso-cad-mensagem").style.display = "none";
+            
+            if (exibirCadastro) {
+                document.getElementById("bloco-login").style.display = "none";
+                document.getElementById("bloco-cadastro").style.display = "block";
+            } else {
+                document.getElementById("bloco-login").style.display = "block";
+                document.getElementById("bloco-cadastro").style.display = "none";
+            }
+        }
+
+        // Executar a criação de novas credenciais (Usando CPF como ID)
+        function executarCadastro(event) {
+            event.preventDefault();
+            const nome = document.getElementById("cad-user-nome").value.trim();
+            const cpf = document.getElementById("cad-user-cpf").value.trim();
+            const senha = document.getElementById("cad-user-senha").value;
+            
+            const erroCad = document.getElementById("erro-cad-mensagem");
+            const sucessoCad = document.getElementById("sucesso-cad-mensagem");
+
+            // Verifica se o CPF já existe
+            if (usuariosCadastrados.some(u => u.cpf === cpf)) {
+                erroCad.style.display = "block";
+                sucessoCad.style.display = "none";
+                return;
+            }
+
+            // Adiciona na lista de permissões
+            usuariosCadastrados.push({ nome, cpf, senha });
+            
+            erroCad.style.display = "none";
+            sucessoCad.style.display = "block";
+
+            // Limpa o formulário e joga ele de volta para a tela de login após 1.5s
+            setTimeout(() => {
+                document.getElementById("cad-user-nome").value = "";
+                document.getElementById("cad-user-cpf").value = "";
+                document.getElementById("cad-user-senha").value = "";
+                mudarParaCadastro(false);
+            }, 1500);
+        }
+
+        // Processamento de Login validando CPF
+        function executarLogin(event) {
+            event.preventDefault();
+            const cpfDigitado = document.getElementById("login-cpf").value.trim();
+            const senhaDigitada = document.getElementById("login-senha").value;
+            const erroMsg = document.getElementById("erro-mensagem");
+
+            // Busca correspondência no Banco de Dados de usuários
+            const usuarioValido = usuariosCadastrados.find(u => u.cpf === cpfDigitado && u.senha === senhaDigitada);
+
+            if (usuarioValido) {
+                erroMsg.style.display = "none";
+                
+                // Atualiza o rodapé com o nome da pessoa logada
+                document.getElementById("nome-usuario-rodape").innerText = usuarioValido.nome;
+                
+                document.body.classList.add("autenticado");
+                atualizarTela();
+                iniciarRelogio();
+                iniciarTermometro();
+            } else {
+                erroMsg.style.display = "block";
+                document.getElementById("login-senha").value = "";
+                document.getElementById("login-senha").focus();
+            }
+        }
+
+        // Gerador de Som Vivo (Web Audio API) - Corrigida variável notes -> notas
+        function emitirSomVivo(tipoEfeito) {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                if (tipoEfeito === 'cadastro') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(880.00, audioCtx.currentTime + 0.2);
+                    
+                    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.25);
+                    
+                } else if (tipoEfeito === 'saida') {
+                    const tempos = [0, 0.12];
+                    const notas = [587.33, 698.46];
+                    
+                    tempos.forEach((delay, i) => {
+                        setTimeout(() => {
+                            const o = audioCtx.createOscillator();
+                            const g = audioCtx.createGain();
+                            
+                            o.type = 'sine';
+                            o.frequency.setValueAtTime(notas[i], audioCtx.currentTime);
+                            
+                            g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+                            
+                            o.connect(g);
+                            g.connect(audioCtx.destination);
+                            o.start();
+                            o.stop(audioCtx.currentTime + 0.08);
+                        }, delay * 1000);
+                    });
+                }
+            } catch (e) {
+                console.log("Áudio indisponível.");
+            }
+        }
+
+        // Função para disparar a animação visual por 3 segundos usando o nome de quem está operando
+        function dispararNotificacaoTacio() {
+            const toast = document.getElementById("toast");
+            const nomeAtual = document.getElementById("nome-usuario-rodape").innerText;
+            toast.innerHTML = `Sucesso por: <span style="font-family:'Brush Script MT', cursive; font-size:20px; color:var(--dark-blue); margin-left:5px;">${nomeAtual}</span> 😊`;
+            
+            toast.classList.add("mostrar");
+            
+            setTimeout(() => {
+                toast.classList.remove("mostrar");
+            }, 3000);
+        }
+
+        function atualizarTela() {
+            const tbody = document.getElementById("dados-produtos");
+            const selectSaida = document.getElementById("saida-produto-id");
+            if(!tbody || !selectSaida) return;
+
+            const valorSelecionadoAnterior = selectSaida.value;
+
+            tbody.innerHTML = "";
+            selectSaida.innerHTML = '<option value="">Selecione...</option>';
+
+            produtos.forEach(p => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${p.id}</td>
+                        <td><b>${p.nome}</b></td>
+                        <td><span class="badge bg-info">${p.categoria}</span></td>
+                        <td>${p.estoque}</td>
+                        <td>R$ ${p.preco.toFixed(2)}</td>
+                        <td style="text-align: center;">
+                            <button class="btn-action" onclick="carregarParaEdicao(${p.id})" title="Editar produto">✏️</button>
+                            <button class="btn-action" onclick="apagarProduto(${p.id})" title="Apagar produto">❌</button>
+                        </td>
+                    </tr>
+                `;
+                selectSaida.innerHTML += `<option value="${p.id}">${p.nome} (Qtd: ${p.estoque})</option>`;
+            });
+
+            if(valorSelecionadoAnterior) {
+                selectSaida.value = valorSelecionadoAnterior;
+            }
+            
+            atualizarMaxSaida();
+            processarBuscaGlobal();
+        }
+
+        function atualizarMaxSaida() {
+            const idSel = parseInt(document.getElementById("saida-produto-id").value);
+            const txtMax = document.getElementById("txt-max-disponivel");
+            const inputQtd = document.getElementById("saida-qtd");
+
+            if (!idSel || !txtMax) return;
+
+            const p = produtos.find(prod => prod.id === idSel);
+            if (p) {
+                txtMax.innerText = `[Disponível: ${p.estoque}]`;
+                inputQtd.max = p.estoque;
+            } else {
+                txtMax.innerText = "";
+            }
+        }
+
+        function carregarParaEdicao(id) {
+            const p = produtos.find(prod => prod.id === id);
+            if (!p) return;
+
+            idEmEdicao = id;
+            document.getElementById("cad-id").value = p.id;
+            document.getElementById("cad-id").disabled = true;
+            document.getElementById("cad-nome").value = p.nome;
+            document.getElementById("cad-categoria").value = p.categoria;
+            document.getElementById("cad-estoque").value = p.estoque;
+            document.getElementById("cad-preco").value = p.preco;
+
+            document.getElementById("titulo-formulario").innerText = "Editando Registro de Estoque";
+            document.getElementById("btn-salvar").innerText = "Atualizar Tabela";
+            document.getElementById("cad-nome").focus();
+        }
+
+        function apagarProduto(id) {
+            if (confirm("Deseja realmente excluir este produto da lista?")) {
+                produtos = produtos.filter(p => p.id !== id);
+                if (idEmEdicao === id) {
+                    cancelarEdicao();
+                }
+                atualizarTela();
+            }
+        }
+
+        function cancelarEdicao() {
+            idEmEdicao = null;
+            document.getElementById("cad-id").disabled = false;
+            document.getElementById("form-cadastro").reset();
+            document.getElementById("titulo-formulario").innerText = "Nova Entrada de Registro";
+            document.getElementById("btn-salvar").innerText = "Salvar na Tabela";
+        }
+
+        function salvarProduto(event) {
+            event.preventDefault();
+
+            const id = parseInt(document.getElementById("cad-id").value);
+            const nome = document.getElementById("cad-nome").value;
+            const categoria = document.getElementById("cad-categoria").value;
+            const estoque = parseInt(document.getElementById("cad-estoque").value);
+            const preco = parseFloat(document.getElementById("cad-preco").value);
+
+            if (idEmEdicao !== null) {
+                const index = produtos.findIndex(p => p.id === idEmEdicao);
+                if (index !== -1) {
+                    produtos[index] = { id: idEmEdicao, nome, categoria, estoque, preco };
+                }
+                cancelarEdicao();
+            } else {
+                if (produtos.some(p => p.id === id)) {
+                    alert("Atenção: Esse ID de produto já se encontra registrado.");
+                    return;
+                }
+                produtos.push({ id, nome, categoria, estoque, preco });
+                document.getElementById("form-cadastro").reset();
+            }
+
+            atualizarTela();
+            dispararNotificacaoTacio();
+            emitirSomVivo('cadastro');
+        }
+
+        function registrarSaida(event) {
+            event.preventDefault();
+
+            const idSel = parseInt(document.getElementById("saida-produto-id").value);
+            const qtdSaida = parseInt(document.getElementById("saida-qtd").value);
+
+            if (!idSel) return;
+
+            const p = produtos.find(prod => prod.id === idSel);
+            
+            if (p) {
+                if (qtdSaida > p.estoque) {
+                    alert("Operação negada: Estoque insuficiente.");
+                    return;
+                }
+
+                p.estoque -= qtdSaida;
+
+                const agora = new Date();
+                const horaFormatada = String(agora.getHours()).padStart(2, '0') + ":" + String(agora.getMinutes()).padStart(2, '0') + ":" + String(agora.getSeconds()).padStart(2, '0');
+                const dataFormatada = String(agora.getDate()).padStart(2, '0') + "/" + String(agora.getMonth() + 1).padStart(2, '0') + "/" + agora.getFullYear();
+
+                historicoSaidasDiario.push({
+                    id: p.id,
+                    nome: p.nome,
+                    quantidade: qtdSaida,
+                    hora: horaFormatada,
+                    data: dataFormatada
+                });
+
+                document.getElementById("form-saida").reset();
+                atualizarTela();
+                dispararNotificacaoTacio();
+                emitirSomVivo('saida');
+            }
+        }
+
+        function enviarResumoDeSaidasPorEmail() {
+            const agora = new Date();
+            const dataHoje = String(agora.getDate()).padStart(2, '0') + "/" + String(agora.getMonth() + 1).padStart(2, '0') + "/" + agora.getFullYear();
+            
+            let corpoEmail = `RESUMO DIÁRIO DE SAÍDAS DE ESTOQUE\n`;
+            corpoEmail += `Data do Relatório: ${dataHoje} às 22:00\n`;
+            corpoEmail += `Destinatário: tacioalcantara5@gmail.com\n`;
+            corpoEmail += `--------------------------------------------------------\n\n`;
+
+            if (historicoSaidasDiario.length === 0) {
+                corpoEmail += `Nenhuma saída de mercadoria foi registrada no dia de hoje.\n`;
+            } else {
+                historicoSaidasDiario.forEach((item, index) => {
+                    corpoEmail += `[${index + 1}] Hora: ${item.hora} | ID: ${item.id} | Item: ${item.nome} | Qtd Removida: ${item.quantidade}\n`;
+                });
+            }
+
+            corpoEmail += `\n--------------------------------------------------------\n`;
+            corpoEmail += `Relatório gerado automaticamente pelo Dashboard Smart Stock.`;
+
+            const templateParams = {
+                to_email: 'tacioalcantara5@gmail.com',
+                subject: `Resumo de Saídas SGE - ${dataHoje}`,
+                message: corpoEmail
+            };
+
+            emailjs.send('YOUR_SERVICE_ID', 'YOUR_TEMPLATE_ID', templateParams)
+                .then(function(response) {
+                   console.log('Resumo enviado para tacioalcantara5@gmail.com!', response.status, response.text);
+                   historicoSaidasDiario = []; 
+                }, function(error) {
+                   console.error('Falha ao enviar e-mail automático:', error);
+                });
+        }
+
+        function processarBuscaGlobal() {
+            const input = document.getElementById("input-busca-global");
+            if(!input) return;
+
+            const termo = input.value.trim();
+            const termoMinusculo = termo.toLowerCase();
+
+            const resProcv = document.getElementById("res-procv");
+            const resProcx = document.getElementById("res-procx");
+            const resSomases = document.getElementById("res-somases");
+            const resSe = document.getElementById("res-se");
+
+            if (termo === "") {
+                resProcv.innerHTML = "Produto: -";
+                resProcx.innerHTML = "Preço: -";
+                resSomases.innerHTML = "Total em Estoque: -";
+                resSe.innerHTML = "Status: -";
+                return;
+            }
+
+            const idBuscado = parseInt(termo);
+            const pPorId = produtos.find(p => p.id === idBuscado);
+            if (pPorId) {
+                resProcv.innerHTML = `Produto: <span style="color:var(--dark-blue)">${pPorId.nome}</span>`;
+            } else {
+                resProcv.innerHTML = `<span style="color:var(--excel-red)">#N/D</span> (Mapeamento Estrito Coluna 1)`;
+            }
+
+            const pPorNome = produtos.find(p => p.nome.toLowerCase().includes(termoMinusculo));
+            if (pPorNome) {
+                resProcx.innerHTML = `Preço: R$ ${pPorNome.preco.toFixed(2)} (${pPorNome.nome})`;
+            } else {
+                resProcx.innerHTML = `<span style="color:var(--excel-red)">#N/D</span> (Não localizado)`;
+            }
+
+            const totalSoma = produtos
+                .filter(p => p.categoria.toLowerCase() === termoMinusculo)
+                .reduce((acc, p) => acc + p.estoque, 0);
+
+            const categoriaExiste = produtos.some(p => p.categoria.toLowerCase() === termoMinusculo);
+            if (categoriaExiste) {
+                resSomases.innerHTML = `Total Agrupado: <strong style="color:var(--lime-green)">${totalSoma} un.</strong> em Categoria`;
+            } else {
+                resSomases.innerHTML = `0 un. (Categoria não localizada)`;
+            }
+
+            const pReferencia = pPorId || pPorNome;
+            if (pReferencia) {
+                if (pReferencia.estoque < 15) {
+                    resSe.innerHTML = `Status: <span class="badge bg-alerta">Repor Estoque (${pReferencia.estoque} un)</span>`;
+                } else {
+                    resSe.innerHTML = `Status: <span class="badge bg-sucesso">Estoque Seguro (${pReferencia.estoque} un)</span>`;
+                }
+            } else {
+                resSe.innerHTML = `<span style="color:#6c7a89">Aguardando correspondência válida de produto...</span>`;
+            }
+        }
+
+        // Relógio e Verificador de Disparo Automático (22h00)
+        function iniciarRelogio() {
+            const relogioElemento = document.getElementById("data-relogio");
+            
+            setInterval(() => {
+                if(!relogioElemento) return;
+                const agora = new Date();
+                
+                const dia = String(agora.getDate()).padStart(2, '0');
+                const mes = String(agora.getMonth() + 1).padStart(2, '0');
+                const ano = agora.getFullYear();
+                
+                const horas = agora.getHours();
+                const minutos = agora.getMinutes();
+                const segundos = agora.getSeconds();
+
+                const horaStr = String(horas).padStart(2, '0');
+                const minStr = String(minutos).padStart(2, '0');
+                const segStr = String(segundos).padStart(2, '0');
+                
+                relogioElemento.innerText = `${dia}/${mes}/${ano} | ${horaStr}:${minStr}:${segStr}`;
+
+                if (horas === 22 && minutes === 0 && segundos === 0) {
+                    if (!jaEnviouHoje) {
+                        jaEnviouHoje = true;
+                        enviarResumoDeSaidasPorEmail();
+                    }
+                }
+
+                if (horas === 22 && minutos === 1) {
+                    jaEnviouHoje = false;
+                }
+
+            }, 1000);
+        }
+
+        // Temperatura em Tempo Real
+        function iniciarTermometro() {
+            const tempElemento = document.getElementById("temp-ambiente");
+            let tempBase = 23.8;
+            
+            setInterval(() => {
+                if(!tempElemento) return;
+                const oscilacao = (Math.random() * 0.4) - 0.2;
+                tempBase += oscilacao;
+                if(tempBase < 21) tempBase = 22;
+                if(tempBase > 27) tempBase = 25;
+                
+                tempElemento.innerText = `${tempBase.toFixed(1)}°C`;
+            }, 4000);
+        }
+    </script>
+</body>
+</html>
